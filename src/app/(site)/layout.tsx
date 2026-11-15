@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { WelcomeOffer } from "@/components/ui/WelcomeOffer";
+import { PointerFX } from "@/components/ui/PointerFX";
+import { SmoothScroll } from "@/components/ui/SmoothScroll";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, buildJsonLd } from "@/lib/seo";
 import { getServices, getSiteSettings } from "@/sanity/content";
 
@@ -99,6 +101,10 @@ export default async function SiteLayout({
       />
       {/* Скидка 10% новым посетителям — один раз на браузер. */}
       <WelcomeOffer />
+      {/* Мягкая прокрутка и свой курсор со следом — только для мыши и
+          трекпада; на телефоне и при «уменьшить движение» всё системное. */}
+      <SmoothScroll />
+      <PointerFX />
     </div>
   );
 }

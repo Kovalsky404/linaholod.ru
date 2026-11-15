@@ -160,6 +160,69 @@
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * Свой курсор (PointerFX). Класс на <html> ставит сам компонент — только
+ * для мыши/трекпада и без «уменьшить движение»; иначе курсор системный.
+ * !important нужен, чтобы перебить cursor-pointer у кнопок и ссылок.
+ * ------------------------------------------------------------------ */
+html.has-custom-cursor,
+html.has-custom-cursor * {
+  cursor: none !important;
+}
+/* В полях ввода — системная каретка: целиться в текст кругом неудобно. */
+html.has-custom-cursor
+  :is(
+    input:not(
+      [type="radio"],
+      [type="checkbox"],
+      [type="button"],
+      [type="submit"]
+    ),
+    textarea,
+    [contenteditable="true"]
+  ) {
+  cursor: text !important;
+}
+
+.custom-cursor {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  will-change: transform;
+}
+.custom-cursor[data-visible="true"] {
+  opacity: 1;
+}
+/* Круг 20px с центром в точке указателя. Белый + difference на внешнем
+   слое = тёмный на светлом фоне и светлый на тёмном. */
+.custom-cursor__dot {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #fff;
+  opacity: 0.9;
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms ease-out;
+}
+/* Над кнопкой — мягкий ореол, как у указателя iPadOS. */
+.custom-cursor[data-mode="hover"] .custom-cursor__dot {
+  transform: scale(2.3);
+  opacity: 0.18;
+}
+.custom-cursor[data-pressed="true"] .custom-cursor__dot {
+  transform: scale(0.75);
+}
+.custom-cursor[data-mode="hover"][data-pressed="true"] .custom-cursor__dot {
+  transform: scale(2);
+}
+.custom-cursor[data-mode="text"] .custom-cursor__dot {
+  transform: scale(0.4);
+  opacity: 0;
+}
+
 /* Проявление карточек каталога аренды при смене фильтра (см. RentCatalog).
    both: до старта задержки карточка уже прозрачна — без мигания. */
 @keyframes rent-in {
