@@ -26,6 +26,8 @@ const wait = (ms: number) =>
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // Окно работает вне новогодней акции (см. lib/promo.ts) — ставим январь.
+  vi.setSystemTime(new Date("2027-01-10T12:00:00+03:00"));
   window.localStorage.clear();
   document.body.style.overflow = "";
 });
@@ -111,5 +113,28 @@ describe("WelcomeOffer", () => {
     wait(WELCOME_OFFER_DELAY_MS + 10);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(dialog()).not.toBeInTheDocument();
+  });
+
+  it("8. во время новогодней акции окно молчит и отметку не ставит", () => {
+    // Вместо «−10%» в это время показывается новогоднее окно — двух окон на
+    // сайте быть не должно. Отметки нет, чтобы в январе окно показалось.
+    vi.setSystemTime(new Date("2026-12-10T12:00:00+03:00"));
+    render(<WelcomeOffer />);
+    wait(WELCOME_OFFER_DELAY_MS * 5);
+    expect(dialog()).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(WELCOME_OFFER_KEY)).toBeNull();
+  });
+
+  it("9. в последнюю секунду акции ещё молчит, через секунду — показывается", () => {
+    vi.setSystemTime(new Date("2026-12-31T23:59:59+03:00"));
+    const { unmount } = render(<WelcomeOffer />);
+    wait(WELCOME_OFFER_DELAY_MS + 10);
+    expect(dialog()).not.toBeInTheDocument();
+    unmount();
+
+    vi.setSystemTime(new Date("2027-01-01T00:00:00+03:00"));
+    render(<WelcomeOffer />);
+    wait(WELCOME_OFFER_DELAY_MS + 10);
+    expect(dialog()).toBeInTheDocument();
   });
 });

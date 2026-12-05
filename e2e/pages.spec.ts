@@ -13,6 +13,8 @@ test.describe("приветственное окно −10%", () => {
   test("1. появляется у нового посетителя и больше не возвращается", async ({
     page,
   }) => {
+    // Во время новогодней акции «−10%» молчит — проверяем после неё.
+    await page.clock.setFixedTime(new Date("2027-01-10T12:00:00+03:00"));
     await page.goto("/");
     const dialog = page.getByRole("dialog", {
       name: "Скидка 10% на первый заказ",

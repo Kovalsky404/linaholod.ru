@@ -37,6 +37,14 @@ type ModalProps = {
    * равно ведёт на первый элемент.
    */
   initialFocus?: "first" | "panel";
+  /**
+   * "panel" (по умолчанию) — белая панель сайта со своим крестиком.
+   * "custom" — окно рисует всё само (фон, рамку, крестик): модалка даёт только
+   * механику — оверлей rgba(0,0,0,.6), фокус-трап, Esc, клик по оверлею,
+   * блокировку скролла и появление fade + scale 0.96 → 1. Крестик в children
+   * обязан вызывать onClose.
+   */
+  appearance?: "panel" | "custom";
 };
 
 // video[controls] включён намеренно: Chrome ставит такой плеер в порядок Tab.
@@ -45,9 +53,15 @@ type ModalProps = {
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, video[controls], [tabindex]:not([tabindex="-1"])';
 
-/** Фокусируемые элементы панели в порядке документа. */
+/**
+ * Фокусируемые элементы панели в порядке документа. Элементы внутри inert
+ * (неактивные слайды портфолио) отброшены: focus() на них ничего не делает,
+ * и при ручном переводе фокуса он бы «застревал».
+ */
 function focusablesOf(panel: HTMLElement): HTMLElement[] {
-  return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+  return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !el.closest("[inert]"),
+  );
 }
 
 /**
@@ -55,7 +69,7 @@ function focusablesOf(panel: HTMLElement): HTMLElement[] {
  *
  * - role="dialog" aria-modal, заголовок связан через aria-labelledby;
  * - focus-trap по Tab/Shift+Tab, автофокус внутрь при открытии;
- * - закрытие по Escape и клику на оверлей;
+ * - закрытие по Escape и клику на оверлей (затемнение вокруг панели);
  * - возврат фокуса на элемент, который открыл модалку;
  * - блокировка скролла body;
  * - появление/исчезание ≤300мс ease-out, reduced-motion обрабатывается
@@ -70,6 +84,7 @@ export function Modal({
   bare = false,
   placement = "center",
   initialFocus = "first",
+  appearance = "panel",
 }: ModalProps) {
   const labelId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -121,22 +136,37 @@ export function Modal({
       const first = items[0];
       const last = items[items.length - 1];
       if (!first || !last) return;
-      const active = document.activeElement;
+      const active = document.activeElement as HTMLElement | null;
 
-      // Фокус на самой панели (initialFocus="panel"): Shift+Tab иначе ушёл
-      // бы на элемент страницы ПЕРЕД панелью — то есть из модалки.
-      if (active === panel) {
-        e.preventDefault();
-        (e.shiftKey ? last : first).focus();
+      // Видео: у родной панели управления свои кнопки внутри, по ним браузер
+      // водит Tab сам. Вмешиваемся только на краях списка, как раньше.
+      if (active instanceof HTMLVideoElement) {
+        if (e.shiftKey && active === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
         return;
       }
-      if (e.shiftKey && active === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
+
+      // Во всех остальных случаях переводим фокус сами, по кругу. Полагаться
+      // на браузер нельзя: Safari по умолчанию НЕ ставит ссылки в порядок Tab.
+      // Если последний элемент окна — ссылка (кнопка «Записаться в Telegram»),
+      // Safari её пропускал, проверка «active === last» не срабатывала, и
+      // фокус уходил из окна на страницу. Фокус на самой панели
+      // (initialFocus="panel") — тоже «вне списка»: Tab ведёт на первый,
+      // Shift+Tab — на последний.
+      e.preventDefault();
+      const i = active ? items.indexOf(active) : -1;
+      const next =
+        i === -1
+          ? e.shiftKey
+            ? last
+            : first
+          : items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length];
+      next?.focus();
     };
 
     document.addEventListener("keydown", onKeyDown, true);
@@ -152,15 +182,48 @@ export function Modal({
     previouslyFocused.current?.focus?.();
   }, [open]);
 
+  // Клик по затемнению закрывает окно. Обработчик стоит на САМОМ слое
+  // затемнения: раньше он висел на внешнем контейнере с проверкой
+  // target === currentTarget, но затемнение лежит поверх контейнера
+  // (absolute inset-0), клик всегда приходился в него — и окно не закрывалось.
   const onOverlayMouseDown = useCallback(
     (e: React.MouseEvent) => {
-      if (e.target === e.currentTarget) onClose();
+      if (e.button === 0) onClose();
     },
     [onClose],
   );
 
   // Портал доступен только в браузере (компонент клиентский).
   if (!open || typeof document === "undefined") return null;
+
+  if (appearance === "custom") {
+    return createPortal(
+      <div
+        className={`fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-300 ease-out ${
+          visible ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        <div
+          className="absolute inset-0 bg-black/60"
+          aria-hidden="true"
+          onMouseDown={onOverlayMouseDown}
+        />
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          tabIndex={-1}
+          className={`relative z-10 transition-[opacity,transform] duration-300 ease-out outline-none ${
+            visible ? "scale-100 opacity-100" : "scale-[0.96] opacity-0"
+          }`}
+        >
+          {children}
+        </div>
+      </div>,
+      document.body,
+    );
+  }
 
   const isXl = size === "xl";
   const isSide = placement === "side";
@@ -177,7 +240,6 @@ export function Modal({
       : "translate-y-2 opacity-0";
   return createPortal(
     <div
-      onMouseDown={onOverlayMouseDown}
       className={`fixed inset-0 z-[100] flex transition-opacity duration-300 ease-out ${
         isSide
           ? "items-stretch justify-end p-0"
@@ -185,7 +247,11 @@ export function Modal({
       } ${visible ? "opacity-100" : "opacity-0"}`}
     >
       {/* Оверлей */}
-      <div className="bg-foreground/40 absolute inset-0" aria-hidden="true" />
+      <div
+        className="bg-foreground/40 absolute inset-0"
+        aria-hidden="true"
+        onMouseDown={onOverlayMouseDown}
+      />
 
       {/* Панель */}
       <div

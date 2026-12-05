@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { telegramMessage } from "@/lib/site-config";
+import { isNewYearPromoActive } from "@/lib/promo";
 
 /** Ключ в localStorage. Версия в имени — чтобы новую акцию показать заново. */
 export const WELCOME_OFFER_KEY = "lh:welcome-offer:v1";
@@ -31,11 +32,17 @@ const MESSAGE =
  *
  * Скидку сайт не «выдаёт» и данных не собирает: кнопка открывает рабочий
  * Telegram с уже набранным сообщением, дальше — разговор с менеджером.
+ *
+ * На время новогодней акции (до 31.12.2026 23:59:59 МСК, см. lib/promo.ts)
+ * окно молчит — вместо него показывается новогоднее, двух окон на сайте нет.
+ * После акции снова работает как раньше, без правок кода. Отметка «показано»
+ * в это время не ставится, так что новые посетители увидят «−10%» в январе.
  */
 export function WelcomeOffer() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    if (isNewYearPromoActive()) return;
     let seen: boolean;
     try {
       seen = window.localStorage.getItem(WELCOME_OFFER_KEY) !== null;

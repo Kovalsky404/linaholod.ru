@@ -402,12 +402,14 @@ describe("F7 · закрытие", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("9. клик по внешнему контейнеру (оверлей) закрывает", async () => {
+  it("9. клик по затемнению (оверлей) закрывает", async () => {
     const user = userEvent.setup();
     render(<Portfolio items={items} />);
     await openWork(user, "Съёмка без видео");
-    // обработчик onMouseDown на внешнем контейнере закрывает при target===currentTarget
-    fireEvent.mouseDown(dialog().parentElement!);
+    // Кликаем туда, куда клик приходит в браузере: в слой затемнения (он
+    // лежит поверх внешнего контейнера). Прежний тест кликал по самому
+    // контейнеру — в jsdom это проходило, а в браузере окно не закрывалось.
+    fireEvent.mouseDown(dialog().previousElementSibling!);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

@@ -121,3 +121,80 @@ describe("Modal · initialFocus и боковая панель", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Modal · клик по оверлею и вариант custom", () => {
+  it("клик по затемнению закрывает окно, клик по панели — нет", () => {
+    // Регресс-лок: обработчик висел на контейнере с проверкой
+    // target === currentTarget, а затемнение лежит поверх контейнера —
+    // клик всегда приходился в него, и окно не закрывалось вовсе.
+    const onClose = vi.fn();
+    render(
+      <Modal open onClose={onClose} title="Тест" bare>
+        <p>Содержимое</p>
+      </Modal>,
+    );
+    fireEvent.mouseDown(screen.getByText("Содержимое"));
+    expect(onClose).not.toHaveBeenCalled();
+    const overlay = screen.getByRole("dialog").previousElementSibling!;
+    fireEvent.mouseDown(overlay);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("custom: без встроенного крестика, имя окна — title, оверлей закрывает", () => {
+    const onClose = vi.fn();
+    render(
+      <Modal open onClose={onClose} title="Акция" appearance="custom">
+        <button type="button" onClick={onClose}>
+          Свой крестик
+        </button>
+      </Modal>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Акция" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(
+      screen.queryByRole("button", { name: "Закрыть" }),
+    ).not.toBeInTheDocument();
+    fireEvent.mouseDown(dialog.previousElementSibling!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("Tab ведёт фокус по кругу сам — ссылка в конце окна не выпускает фокус", () => {
+    // Safari не ставит ссылки в порядок Tab: если последний элемент — ссылка,
+    // браузер её пропускал и уводил фокус из окна. Теперь фокус переводим сами.
+    render(
+      <Modal open onClose={vi.fn()} title="Тест" initialFocus="panel" bare>
+        <button type="button">Первая</button>
+        <a href="https://t.me/x">Ссылка</a>
+      </Modal>,
+    );
+    const close = screen.getByRole("button", { name: "Закрыть" });
+    const middle = screen.getByRole("button", { name: "Первая" });
+    const link = screen.getByRole("link", { name: "Ссылка" });
+
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(middle).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(link).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(close).toHaveFocus(); // по кругу, не наружу
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(link).toHaveFocus();
+  });
+
+  it("элементы внутри inert в обход не попадают", () => {
+    render(
+      <Modal open onClose={vi.fn()} title="Тест" bare>
+        <div inert>
+          <button type="button">Скрытая</button>
+        </div>
+        <button type="button">Видимая</button>
+      </Modal>,
+    );
+    const close = screen.getByRole("button", { name: "Закрыть" });
+    close.focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(screen.getByRole("button", { name: "Видимая" })).toHaveFocus();
+  });
+});

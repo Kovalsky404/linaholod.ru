@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { WelcomeOffer } from "@/components/ui/WelcomeOffer";
+import { NewYearPromo } from "@/components/promo/NewYearPromo";
 import { PointerFX } from "@/components/ui/PointerFX";
 import { SmoothScroll } from "@/components/ui/SmoothScroll";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, buildJsonLd } from "@/lib/seo";
@@ -99,8 +100,10 @@ export default async function SiteLayout({
             : undefined
         }
       />
-      {/* Скидка 10% новым посетителям — один раз на браузер. */}
+      {/* Скидка 10% новым посетителям — один раз на браузер. На время
+          новогодней акции молчит: вместо неё — новогодний попап «−27%». */}
       <WelcomeOffer />
+      <NewYearPromo />
       {/* Мягкая прокрутка и свой курсор со следом — только для мыши и
           трекпада; на телефоне и при «уменьшить движение» всё системное. */}
       <SmoothScroll />
