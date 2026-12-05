@@ -152,6 +152,9 @@ export function CertificateShop({ email }: { email?: string }) {
                   aria-hidden={active ? undefined : true}
                   fill
                   preload={d.id === FIRST_DESIGN.id}
+                  // Дизайнов девять, все в стопке грузятся сразу. Видимый —
+                  // первым, остальные — фоном, чтобы не отнимали у него канал.
+                  fetchPriority={d.id === FIRST_DESIGN.id ? "high" : "low"}
                   sizes="(max-width: 639px) calc(100vw - 40px), (max-width: 1023px) calc(100vw - 160px), 832px"
                   className={`object-cover transition-opacity duration-500 ease-out ${
                     active ? "opacity-100" : "opacity-0"

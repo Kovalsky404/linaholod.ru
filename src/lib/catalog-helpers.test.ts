@@ -42,10 +42,13 @@ describe("formatRub / isValidAmount", () => {
     expect(text).toContain(`«${design.name}»`);
   });
 
-  it("пять дизайнов с уникальными id и именами", () => {
-    expect(CERTIFICATE_DESIGNS).toHaveLength(5);
-    expect(new Set(CERTIFICATE_DESIGNS.map((d) => d.id)).size).toBe(5);
-    expect(new Set(CERTIFICATE_DESIGNS.map((d) => d.name)).size).toBe(5);
+  it("девять дизайнов (5 основных + 4 новогодних) с уникальными id и именами", () => {
+    const n = CERTIFICATE_DESIGNS.length;
+    expect(n).toBe(9);
+    // id — ключ стопки картинок и radio, имя — в сообщении менеджеру:
+    // дубль сломал бы выбор или запутал заказ.
+    expect(new Set(CERTIFICATE_DESIGNS.map((d) => d.id)).size).toBe(n);
+    expect(new Set(CERTIFICATE_DESIGNS.map((d) => d.name)).size).toBe(n);
   });
 });
 

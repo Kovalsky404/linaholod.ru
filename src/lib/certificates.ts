@@ -4,12 +4,17 @@ import powder from "@/assets/certificates/powder.jpg";
 import sea from "@/assets/certificates/sea.jpg";
 import forest from "@/assets/certificates/forest.jpg";
 import graphite from "@/assets/certificates/graphite.jpg";
+import disco from "@/assets/certificates/disco.jpg";
+import ribbon from "@/assets/certificates/ribbon.jpg";
+import champagne from "@/assets/certificates/champagne.jpg";
+import tree from "@/assets/certificates/tree.jpg";
 
 /**
  * Подарочные сертификаты: дизайны, номиналы, условия.
  *
  * Дизайны — готовые макеты (1536×1024, 3:2) с логотипом и надписью прямо на
- * кадре. Порядок — от светлого к тёмному: так ряд миниатюр читается ровно.
+ * кадре. Сначала основные — от светлого к тёмному, следом новогодние (тоже
+ * от светлого к тёмному): так ряды миниатюр читаются ровно.
  */
 
 export type CertificateDesign = {
@@ -52,6 +57,31 @@ export const CERTIFICATE_DESIGNS: readonly CertificateDesign[] = [
     name: "Графит",
     alt: "Графитовый трикотаж и кожаный ремень",
     image: graphite,
+  },
+  // Новогодние
+  {
+    id: "disco",
+    name: "Диско",
+    alt: "Розовый атлас, зеркальный и стеклянные ёлочные шары",
+    image: disco,
+  },
+  {
+    id: "ribbon",
+    name: "Бант",
+    alt: "Алая атласная лента с бантом и красные ёлочные шары",
+    image: ribbon,
+  },
+  {
+    id: "champagne",
+    name: "Шампанское",
+    alt: "Бокал шампанского, золотой атлас и огни гирлянды",
+    image: champagne,
+  },
+  {
+    id: "tree",
+    name: "Ёлка",
+    alt: "Еловые ветви с гирляндой, стеклянными шарами и бордовой лентой",
+    image: tree,
   },
 ] as const;
 

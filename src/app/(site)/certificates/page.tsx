@@ -11,7 +11,7 @@ export const revalidate = 60;
 export const metadata: Metadata = pageMetadata({
   title: "Подарочный сертификат",
   description:
-    "Подарочный сертификат lina H. на услуги стилиста и аренду одежды: пять дизайнов, номинал от 500 ₽. Оформление в Telegram или по почте.",
+    "Подарочный сертификат lina H. на услуги стилиста и аренду одежды: дизайны на выбор, включая новогодние, номинал от 500 ₽. Оформление в Telegram или по почте.",
   path: CERTIFICATES.href,
 });
 
