@@ -25,8 +25,10 @@ WorkingDirectory=/srv/projects/linaholod/current
 ExecStart=/usr/bin/node bot.mjs
 EnvironmentFile=/srv/projects/linaholod/certificates.env
 Environment=NODE_ENV=production
-# node:sqlite в Node 22 помечен экспериментальным и пишет об этом при старте.
-Environment=NODE_OPTIONS=--max-old-space-size=256 --disable-warning=ExperimentalWarning
+# node:sqlite в Node 22 помечен экспериментальным и пишет об этом при старте;
+# DEP0040 (punycode) — из зависимости grammY, на работу не влияет.
+# Кавычки обязательны: без них systemd отбросит всё после пробела.
+Environment="NODE_OPTIONS=--max-old-space-size=256 --disable-warning=ExperimentalWarning --disable-warning=DEP0040"
 
 Restart=always
 RestartSec=5
