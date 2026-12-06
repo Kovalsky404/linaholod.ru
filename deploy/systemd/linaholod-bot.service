@@ -1,0 +1,40 @@
+# systemd-служба бота сертификатов: /etc/systemd/system/linaholod-bot.service
+#
+# Бот — один файл bot.mjs (сборка `npm run build:bot`), лежит в рабочем
+# каталоге сайта рядом с server.js: оттуда же берёт sharp, макеты и шрифты
+# (src/assets/…). deploy.sh собирает его и перезапускает эту службу.
+#
+# Настройки и токен — в /srv/projects/linaholod/certificates.env (chmod 600),
+# тот же файл подключён к сайту (мини-приложение «Таблица»). База —
+# /srv/projects/linaholod/data/certificates.db, копии — data/backups/.
+#
+# Бот в ОДНОЙ копии: второй запуск с тем же токеном (например, на ПК)
+# перехватит сообщения у этого.
+#
+# Включить:  sudo systemctl enable --now linaholod-bot
+# Логи:      journalctl -u linaholod-bot -f
+
+[Unit]
+Description=linaholod.ru — бот подарочных сертификатов
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/projects/linaholod/current
+ExecStart=/usr/bin/node bot.mjs
+EnvironmentFile=/srv/projects/linaholod/certificates.env
+Environment=NODE_ENV=production
+# node:sqlite в Node 22 помечен экспериментальным и пишет об этом при старте.
+Environment=NODE_OPTIONS=--max-old-space-size=256 --disable-warning=ExperimentalWarning
+
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

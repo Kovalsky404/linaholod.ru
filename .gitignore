@@ -58,3 +58,7 @@ _client/data/
 
 # Личные настройки Claude Code (разрешения этой машины) — не в репозиторий
 .claude/settings.local.json
+
+# Сборка бота сертификатов и локальная база
+/dist-bot/
+/data/

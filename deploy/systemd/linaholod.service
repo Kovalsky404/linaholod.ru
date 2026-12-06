@@ -25,7 +25,11 @@ Environment=PORT=3001
 Environment=HOSTNAME=127.0.0.1
 # Сайт в покое ест около 100 МБ (замерено), запас нужен оптимизатору картинок.
 # Лимит оставляет место соседу и сборке — на сервере 3.9 ГБ.
-Environment=NODE_OPTIONS=--max-old-space-size=768
+Environment=NODE_OPTIONS=--max-old-space-size=768 --disable-warning=ExperimentalWarning
+# Сертификаты: токен бота, ID админов, путь к базе — для /c/… (страница
+# сертификата) и /cert-admin («Таблица»). «-» — сайт стартует и без файла,
+# тогда эти страницы отвечают «не настроено».
+EnvironmentFile=-/srv/projects/linaholod/certificates.env
 
 Restart=always
 RestartSec=3

@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Сборка бота сертификатов (npm run build:bot) — сгенерированный бандл.
+    "dist-bot/**",
   ]),
 ]);
 

@@ -15,6 +15,7 @@ import {
   isValidAmount,
   type CertificateDesign,
 } from "@/lib/certificates";
+import { CERTIFICATE_TERMS } from "@/lib/cert/terms";
 import { mailMessage, telegramMessage } from "@/lib/site-config";
 import { TermsDrawer } from "@/components/ui/TermsDrawer";
 import { TelegramGlyph } from "@/components/ui/SocialIcon";
@@ -36,13 +37,7 @@ const chipClass =
  */
 function termsList(email?: string): ReactNode[] {
   return [
-    "Срок действия сертификата — 6 месяцев.",
-    `Номинал сертификата вы определяете сами — от ${formatRub(MIN_AMOUNT)} до ${formatRub(MAX_AMOUNT)} рублей.`,
-    "Виртуальный сертификат будет отправлен в СМС, вы можете указать дату и время доставки.",
-    "Сертификат действует на все услуги стилиста и аренду одежды.",
-    "Сумму сертификата можно использовать для оплаты части или всего заказа, оплатить доставку или разделить на несколько покупок.",
-    "Если заказ дороже номинала, разницу можно доплатить.",
-    "Неиспользованный остаток сохраняется до конца срока действия сертификата.",
+    ...CERTIFICATE_TERMS,
     email ? (
       <>
         Чтобы вернуть подарочный сертификат, напишите менеджеру в{" "}

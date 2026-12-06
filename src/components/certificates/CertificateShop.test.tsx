@@ -173,7 +173,9 @@ describe("CertificateShop · условия", () => {
       "Срок действия сертификата — 6 месяцев.",
     );
     expect(dialog).toHaveTextContent("от 500 до 500 000 рублей");
-    expect(dialog).toHaveTextContent("отправлен в СМС");
+    // Сертификат приходит в Telegram (бот), а не СМС.
+    expect(dialog).toHaveTextContent("Сертификат придёт в Telegram");
+    expect(dialog).not.toHaveTextContent("СМС");
     expect(dialog).toHaveTextContent("разделить на несколько покупок");
     // Возврат — через менеджера, а не «в розничном магазине».
     expect(items.at(-1)).toHaveTextContent("напишите менеджеру в Telegram");

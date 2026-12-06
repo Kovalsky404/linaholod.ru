@@ -20,6 +20,9 @@ npm ci
 echo "→ next build (пик около 2 ГБ, на сервере 3.9 ГБ + 2 ГБ swap)"
 npm run build
 
+echo "→ бот сертификатов"
+CERT_BUILD="$(git rev-parse --short HEAD)" npm run build:bot
+
 # ── Сборка рабочего каталога ────────────────────────────────────────────
 # Собираем рядом и подменяем одним mv: сайт не лежит во время копирования.
 NEW="$ROOT/current.new"
@@ -45,6 +48,16 @@ rm -rf "$NEW/node_modules/sharp" "$NEW/node_modules/@img"
 cp -a node_modules/sharp "$NEW/node_modules/sharp"
 cp -a node_modules/@img "$NEW/node_modules/@img"
 
+echo "→ бот, макеты и шрифты сертификатов"
+# Бот запускается из рабочего каталога (служба linaholod-bot) и берёт оттуда
+# sharp. Макеты и шрифты трассировка Next кладёт сама (outputFileTracingIncludes),
+# но бот на неё не опирается — копируем явно.
+cp dist-bot/bot.mjs "$NEW/bot.mjs"
+mkdir -p "$NEW/src/assets"
+rm -rf "$NEW/src/assets/certificates" "$NEW/src/assets/fonts"
+cp -a src/assets/certificates "$NEW/src/assets/certificates"
+cp -a src/assets/fonts "$NEW/src/assets/fonts"
+
 # Кеш ISR и уже оптимизированных картинок переносим, чтобы после деплоя сайт
 # не прогревался с нуля (первые открытия крупных фото заметно медленнее).
 if [ -d "$CURRENT/.next/cache" ]; then
@@ -57,6 +70,10 @@ rm -rf "$ROOT/current.old"
 [ -d "$CURRENT" ] && mv "$CURRENT" "$ROOT/current.old"
 mv "$NEW" "$CURRENT"
 sudo systemctl restart "$SERVICE"
+# Бот — если служба уже поставлена (deploy/README.md, «Бот сертификатов»).
+if systemctl list-unit-files linaholod-bot.service >/dev/null 2>&1   && systemctl is-enabled --quiet linaholod-bot; then
+  sudo systemctl restart linaholod-bot
+fi
 rm -rf "$ROOT/current.old"
 
 # ── Проверка, что всё живо ──────────────────────────────────────────────
@@ -89,6 +106,15 @@ if [ -n "$img" ]; then
   [ "$ctype" = "image/webp" ] || echo "    ВНИМАНИЕ: фото отдаются неоптимизированными — проверь sharp"
 else
   echo "  оптимизатор картинок: на главной нет /_next/image — проверить вручную"
+fi
+
+if systemctl is-enabled --quiet linaholod-bot 2>/dev/null; then
+  sleep 3
+  if systemctl is-active --quiet linaholod-bot; then
+    echo "  бот сертификатов: работает"
+  else
+    echo "  ВНИМАНИЕ: бот сертификатов не запустился — journalctl -u linaholod-bot -n 50"
+  fi
 fi
 
 echo "✓ Задеплоено: $(git rev-parse --short HEAD)"

@@ -10,6 +10,17 @@ const nextConfig: NextConfig = {
   // Осторожно: standalone НЕ включает .next/static и public — их копирует
   // deploy/deploy.sh. Забыть их значит получить сайт без стилей и картинок.
   output: "standalone",
+  // Сертификаты: картинку рисуют маршруты /c/… и /api/cert-admin, читая
+  // макеты и шрифты с диска. Трассировка Next сама их не найдёт (путь
+  // собирается в коде), поэтому перечисляем явно — иначе в standalone
+  // картинка сломается молча. deploy.sh кладёт их ещё и для бота.
+  outputFileTracingIncludes: {
+    "/c/**": ["./src/assets/certificates/*.jpg", "./src/assets/fonts/*.woff"],
+    "/api/cert-admin": [
+      "./src/assets/certificates/*.jpg",
+      "./src/assets/fonts/*.woff",
+    ],
+  },
   images: {
     // Начиная с Next 16 список качеств обязателен: значение quality, которого
     // здесь нет, оптимизатор отвергает (400). 75 — дефолт для всей мелочи,

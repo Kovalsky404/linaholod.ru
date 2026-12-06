@@ -183,3 +183,52 @@ cd /srv/projects/linaholod/current && node -e "console.log(require('sharp').vers
   переносит кеш между версиями, чтобы не прогревать заново.
 - ISR (`revalidate = 60`) пишет кеш на диск — на одном сервере работает без
   настройки.
+
+---
+
+## Бот подарочных сертификатов
+
+Лина выпускает именные сертификаты в Telegram-боте, всё пишется в базу на
+этом сервере. Подробно — `src/bot/` и `src/lib/cert/`.
+
+| | |
+|---|---|
+| Служба | `linaholod-bot` — `node bot.mjs` из `current/` |
+| Настройки и токен | `/srv/projects/linaholod/certificates.env` (chmod 600) — подключён и к боту, и к сайту |
+| База | `/srv/projects/linaholod/data/certificates.db` (SQLite, встроенный `node:sqlite`) |
+| Копии базы | `data/backups/certificates-ГГГГ-ММ-ДД.db`, раз в сутки после 03:00 МСК, хранятся 30 |
+| Кеш картинок | `data/images/` — можно удалить, перерисуется |
+| Страница сертификата | `https://linaholod.ru/c/<секрет>` — у получателя |
+| Таблица | `https://linaholod.ru/cert-admin` — мини-приложение, кнопка «Таблица» в боте |
+
+`certificates.env`:
+```
+CERT_BOT_TOKEN=…
+CERT_ADMIN_IDS=525241232,8375443421
+CERT_DB_PATH=/srv/projects/linaholod/data/certificates.db
+CERT_PUBLIC_URL=https://linaholod.ru
+```
+
+Первая установка (после обычного деплоя, который соберёт `bot.mjs`):
+```bash
+sudo cp /srv/projects/linaholod/repo/deploy/systemd/linaholod-bot.service /etc/systemd/system/
+sudo cp /srv/projects/linaholod/repo/deploy/systemd/linaholod.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl restart linaholod
+sudo systemctl enable --now linaholod-bot
+journalctl -u linaholod-bot -n 20     # «[bot] @…, база …», «слушаю обновления»
+```
+Дальше `deploy.sh` сам пересобирает и перезапускает бота.
+
+**Бот в одной копии.** Не запускать его на ПК с тем же токеном — Telegram
+отдаёт сообщения одному получателю, и серверный бот перестанет их видеть.
+
+**Проверка из Telegram:** `/health` в боте — версия, база, когда была копия.
+
+**Восстановить базу из копии:**
+```bash
+sudo systemctl stop linaholod-bot linaholod
+cp /srv/projects/linaholod/data/backups/certificates-ГГГГ-ММ-ДД.db /srv/projects/linaholod/data/certificates.db
+rm -f /srv/projects/linaholod/data/certificates.db-wal /srv/projects/linaholod/data/certificates.db-shm
+sudo systemctl start linaholod linaholod-bot
+```
