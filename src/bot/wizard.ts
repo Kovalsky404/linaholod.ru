@@ -7,7 +7,11 @@ import {
   parseMskDateTime,
 } from "@/lib/cert/dates";
 import { DESIGNS, findDesign } from "@/lib/cert/designs";
-import { renderCertificate, renderDesignGrid } from "@/lib/cert/render";
+import {
+  renderCardPhoto,
+  renderCertificate,
+  renderDesignGrid,
+} from "@/lib/cert/render";
 import {
   CertError,
   createCertificate,
@@ -140,14 +144,14 @@ function expiresPreview(deps: Deps): string {
 function summary(data: WizardData, deps: Deps): string {
   const design = data.design ? findDesign(data.design) : undefined;
   return [
-    `Дизайн: ${design?.name ?? "—"}`,
-    `Сумма: ${data.nominal ? `${formatRub(data.nominal)} ₽` : "—"} · на картинке: ${data.showAmount === false ? "нет" : "да"}`,
-    `Кому: ${data.recipient ? e(data.recipient) : "—"}`,
-    `От кого: ${data.sender ? e(data.sender) : "—"}`,
-    `Пожелание: ${data.wish ? `«${e(data.wish)}»` : "—"}`,
-    `Покупатель: ${data.buyer ? e(data.buyer) : "—"}`,
-    `Отправка: ${data.deliverAt ? `${formatMoment(data.deliverAt)} по Москве` : "сразу"}`,
-    `Действует до: ${expiresPreview(deps).split("-").reverse().join(".")}`,
+    `🎨 Дизайн: ${design?.name ?? "—"}`,
+    `💳 Сумма: ${data.nominal ? `<b>${formatRub(data.nominal)} ₽</b>` : "—"} · на картинке: ${data.showAmount === false ? "нет" : "да"}`,
+    `💌 Кому: ${data.recipient ? e(data.recipient) : "—"}`,
+    `✍️ От кого: ${data.sender ? e(data.sender) : "—"}`,
+    `💬 Пожелание: ${data.wish ? `<i>«${e(data.wish)}»</i>` : "—"}`,
+    `👤 Покупатель: ${data.buyer ? e(data.buyer) : "—"}`,
+    `📨 Отправка: ${data.deliverAt ? `${formatMoment(data.deliverAt)} по Москве` : "сразу"}`,
+    `⏳ Действует до: ${expiresPreview(deps).split("-").reverse().join(".")}`,
   ].join("\n");
 }
 
@@ -204,19 +208,19 @@ export async function ask(ctx: Context, deps: Deps, state: WizardState) {
       break;
     case "recipient":
       await send(
-        `${head(state, "Кому")}\nНапишите ровно так, как будет на сертификате: <i>Для Анны</i>, <i>Любимой маме</i>, <i>Анне Петровой</i>. До 40 знаков.`,
+        `${head(state, "Кому")}\nНапишите ровно так, как будет на сертификате: <i>Для Анны</i>, <i>Любимой маме</i>, <i>Анне Петровой</i>. До 40 знаков.\nЭмодзи можно — на открытке они будут как на iPhone 🎄`,
         navRow(new InlineKeyboard().text("Без имени", "w:skip"), state),
       );
       break;
     case "sender":
       await send(
-        `${head(state, "От кого")}\nНапример: <i>от Максима</i>, <i>С любовью, Максим</i>, <i>от коллег</i>.`,
+        `${head(state, "От кого")}\nНапример: <i>от Максима</i>, <i>С любовью, Максим 🤍</i>, <i>от коллег</i>.`,
         navRow(new InlineKeyboard().text("Без подписи", "w:skip"), state),
       );
       break;
     case "wish":
       await send(
-        `${head(state, "Пожелание")}\nДо 15 слов — оно будет на картинке курсивом. Можно вставить текст клиента как есть, эмодзи уберу сам.`,
+        `${head(state, "Пожелание")}\nДо 15 слов — оно будет на картинке курсивом. Можно вставить текст клиента как есть, с эмодзи ✨`,
         navRow(new InlineKeyboard().text("Без пожелания", "w:skip"), state),
       );
       break;
@@ -246,16 +250,19 @@ export async function ask(ctx: Context, deps: Deps, state: WizardState) {
     case "preview": {
       const data = state.data;
       await ctx.replyWithChatAction("upload_photo");
-      const image = await renderCertificate({
-        design: data.design!,
-        amount: data.showAmount === false ? null : data.nominal!,
-        recipient: data.recipient ?? null,
-        sender: data.sender ?? null,
-        wish: data.wish ?? null,
-        code: null,
-        expiresOn: expiresPreview(deps),
-        preview: true,
-      });
+      // Тем же видом, что получит клиент: «карточкой» на белом.
+      const image = await renderCardPhoto(
+        await renderCertificate({
+          design: data.design!,
+          amount: data.showAmount === false ? null : data.nominal!,
+          recipient: data.recipient ?? null,
+          sender: data.sender ?? null,
+          wish: data.wish ?? null,
+          code: null,
+          expiresOn: expiresPreview(deps),
+          preview: true,
+        }),
+      );
       const kb = new InlineKeyboard()
         .text("✅ Выпустить", "w:ok")
         .row()
@@ -277,7 +284,7 @@ export async function ask(ctx: Context, deps: Deps, state: WizardState) {
       const msg = await ctx.replyWithPhoto(
         new InputFile(image, "preview.jpg"),
         {
-          caption: `<b>Проверьте перед выпуском</b>\n\n${summary(data, deps)}\n\nНомер появится после выпуска.`,
+          caption: `👀 <b>Проверьте перед выпуском</b>\n\n${summary(data, deps)}\n\n<i>Номер появится после выпуска.</i>`,
           parse_mode: "HTML",
           reply_markup: kb,
         },
@@ -581,7 +588,7 @@ async function issue(ctx: Context, deps: Deps, state: WizardState) {
 
   if (cert.deliverAt && new Date(cert.deliverAt).getTime() > now.getTime()) {
     await ctx.reply(
-      `✅ Сертификат <b>${cert.code}</b> выпущен и записан в базу.\n\n🕓 ${formatMoment(cert.deliverAt)} по Москве пришлю его сюда готовым — останется переслать получателю.`,
+      `✅ Сертификат <code>${cert.code}</code> выпущен и записан в базу.\n\n🕓 <b>${formatMoment(cert.deliverAt)}</b> по Москве пришлю его сюда готовым — останется переслать получателю.`,
       {
         parse_mode: "HTML",
         reply_markup: new InlineKeyboard()
@@ -592,7 +599,7 @@ async function issue(ctx: Context, deps: Deps, state: WizardState) {
     return;
   }
   await ctx.reply(
-    `✅ Сертификат <b>${cert.code}</b> выпущен и записан в базу.`,
+    `✅ Сертификат <code>${cert.code}</code> выпущен и записан в базу.`,
     {
       parse_mode: "HTML",
     },

@@ -14,13 +14,17 @@ import {
   isUsable,
   type Certificate,
   type Operation,
+  type Status,
 } from "./store";
+import { RECIPIENT_USAGE_TERMS } from "./terms";
 import { escapeHtml as e, formatRub, plural } from "./text";
 
 /**
  * Тексты сообщений: подпись под картинкой (её Лина пересылает клиенту) и
  * служебная карточка сертификата (её видят только Лина и администратор).
- * Разметка — HTML для Telegram (parse_mode: "HTML").
+ * Разметка — HTML для Telegram (parse_mode: "HTML"): жирный, курсив,
+ * цитата, моноширинный номер (копируется нажатием) и условия под катом.
+ * Эмодзи в Telegram и так рисуются в стиле Apple.
  */
 
 export function artFor(c: Certificate, preview = false): CertificateArt {
@@ -38,31 +42,58 @@ export function artFor(c: Certificate, preview = false): CertificateArt {
 
 const rub = (n: number) => `${formatRub(n)} ₽`;
 
-/** Подпись к файлу без сжатия и подсказка после готового сертификата. */
+/** Подпись к файлу без сжатия и подсказка после готового сертификата (HTML). */
 export const PACKAGE_DOC_CAPTION =
-  "Тот же сертификат файлом, без сжатия — для печати.";
-export const PACKAGE_HINT =
-  "☝️ Перешлите клиенту сообщение с картинкой. При пересылке можно скрыть, что оно от бота: «Переслать» → «Скрыть имя отправителя».";
+  "🖨 Та же открытка файлом — без сжатия и полей, для печати.";
+export const PACKAGE_HINT = [
+  "☝️ <b>Готово!</b> Перешлите клиенту сообщение с открыткой — подпись уйдёт вместе с ней.",
+  "",
+  "<i>Чтобы не было видно, что оно от бота: «Переслать» → «Скрыть имя отправителя».</i>",
+].join("\n");
+
+/** Telegram обрезает подпись к фото длиннее 1024 знаков — следит тест. */
+export const CAPTION_LIMIT = 1024;
 
 /**
- * Подпись под картинкой — для получателя. Если сумму решили не показывать,
- * её нет и здесь: сообщение уходит получателю как есть.
+ * Подпись под открыткой — для получателя: Лина пересылает её как есть.
+ * Имена — ровно как их ввели («Для Анны», «от Максима»), без своих
+ * предлогов. Если сумму решили не показывать, её нет и здесь.
  */
 export function clientCaption(c: Certificate): string {
-  const lines = ["<b>Подарочный сертификат lina H.</b>", ""];
-  const to = [c.recipient, c.sender].filter(Boolean).join(" · ");
-  if (to) lines.push(e(to), "");
-  if (c.showAmount) lines.push(`Номинал — ${rub(c.nominal)}`);
-  lines.push(`Номер — <b>${c.code}</b>`);
-  lines.push(`Действует до ${formatDateLong(c.expiresOn)}`);
-  lines.push("");
-  lines.push(
-    `Чтобы воспользоваться, <a href="${e(contactMessageUrl(c.code))}">напишите стилисту</a> и назовите номер сертификата.`,
+  const out = [
+    "🎁 <b>Подарочный сертификат</b>",
+    "<i>на услуги стилиста Лины Холод</i>",
+  ];
+  if (c.recipient || c.wish || c.sender) {
+    out.push("");
+    if (c.recipient) out.push(`💌 <b>${e(c.recipient)}</b>`);
+    if (c.wish) out.push(`<blockquote><i>${e(c.wish)}</i></blockquote>`);
+    if (c.sender) out.push(`<i>${e(c.sender)}</i>`);
+  }
+  out.push("");
+  if (c.showAmount) out.push(`💳 Номинал: <b>${rub(c.nominal)}</b>`);
+  out.push(`🔖 Номер: <code>${c.code}</code>`);
+  out.push(`⏳ Действует до <b>${formatDateLong(c.expiresOn)}</b>`);
+  out.push(
+    "",
+    "✨ <b>Как воспользоваться</b>",
+    "Напишите Лине и назовите номер сертификата — вместе подберёте услугу и удобное время.",
+    "",
+    `💬 <a href="${e(contactMessageUrl(c.code))}">Написать Лине</a>`,
+    `🔗 <a href="${e(pageUrl(c.token))}">Страница сертификата</a>`,
+    "",
+    `<blockquote expandable>📋 <b>Условия</b>\n${RECIPIENT_USAGE_TERMS.map((t) => `• ${t}`).join("\n")}</blockquote>`,
   );
-  lines.push(
-    `<a href="${e(pageUrl(c.token))}">Страница сертификата</a> — ${c.showAmount ? "остаток, срок и условия" : "срок и условия"}.`,
-  );
-  return lines.join("\n");
+  return out.join("\n");
+}
+
+/** Видимая длина HTML-подписи — так её считает Telegram (для теста лимита). */
+export function visibleLength(html: string): number {
+  return html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&").length;
 }
 
 const OP_LABEL: Record<Operation["kind"], string> = {
@@ -86,6 +117,14 @@ export function historyLine(op: Operation): string {
   return parts.join("");
 }
 
+const STATUS_ICON: Record<Status, string> = {
+  active: "🟢",
+  partial: "🟡",
+  used: "⚪️",
+  expired: "⌛️",
+  cancelled: "⛔️",
+};
+
 /** Служебная карточка: всё о сертификате и история. */
 export function cardText(
   c: Certificate,
@@ -96,39 +135,45 @@ export function cardText(
   const design = designOrDefault(c.design);
   const left = daysBetween(today, c.expiresOn);
   const lines = [
-    `<b>${c.code}</b> · ${STATUS_LABEL[c.status]}`,
+    `🎟 <code>${c.code}</code> · ${STATUS_ICON[c.status]} <b>${STATUS_LABEL[c.status]}</b>`,
     "",
-    `Номинал: ${rub(c.nominal)} · остаток: <b>${rub(c.balance)}</b>`,
+    c.balance === c.nominal
+      ? `💰 Остаток: <b>${rub(c.balance)}</b> — весь номинал`
+      : `💰 Остаток: <b>${rub(c.balance)}</b> из ${rub(c.nominal)}`,
   ];
-  if (!c.showAmount) lines.push("Сумма на картинке: не показана");
+  if (!c.showAmount) lines.push("🙈 Сумма на открытке не показана");
   lines.push(
-    `Действует до ${formatDateShort(c.expiresOn)}` +
+    `⏳ Действует до ${formatDateShort(c.expiresOn)}` +
       (isUsable(c.status)
         ? left === 0
-          ? " (последний день)"
-          : ` (ещё ${left} ${plural(left, "день", "дня", "дней")})`
+          ? " — <b>последний день</b>"
+          : ` — ещё ${left} ${plural(left, "день", "дня", "дней")}`
         : ""),
   );
-  lines.push(`Дизайн: ${design.name}`);
-  lines.push(`Кому: ${c.recipient ? e(c.recipient) : "—"}`);
-  lines.push(`От кого: ${c.sender ? e(c.sender) : "—"}`);
-  lines.push(`Пожелание: ${c.wish ? `«${e(c.wish)}»` : "—"}`);
-  lines.push(`Покупатель: ${c.buyer ? e(c.buyer) : "—"}`);
-  lines.push(`Выпущен: ${formatMoment(c.issuedAt)}`);
+  lines.push("");
+  lines.push(`🎨 Дизайн: ${design.name}`);
+  lines.push(`💌 Кому: ${c.recipient ? e(c.recipient) : "—"}`);
+  lines.push(`✍️ От кого: ${c.sender ? e(c.sender) : "—"}`);
+  lines.push(`💬 Пожелание: ${c.wish ? `<i>«${e(c.wish)}»</i>` : "—"}`);
+  lines.push(`👤 Покупатель: ${c.buyer ? e(c.buyer) : "—"}`);
+  lines.push(`🗓 Выпущен: ${formatMoment(c.issuedAt)}`);
   if (c.deliverAt)
     lines.push(
-      `Доставка: ${formatMoment(c.deliverAt)} — ${c.deliveredAt ? "отправлено" : "ждёт"}`,
+      `📨 Доставка: ${formatMoment(c.deliverAt)} — ${c.deliveredAt ? "отправлено" : "ждёт"}`,
     );
   if (c.cancelledAt && c.cancelReason)
-    lines.push(`Причина аннулирования: ${e(c.cancelReason)}`);
-  lines.push(`<a href="${e(pageUrl(c.token))}">Страница получателя</a>`);
+    lines.push(`⛔️ Причина аннулирования: ${e(c.cancelReason)}`);
+  lines.push(`🔗 <a href="${e(pageUrl(c.token))}">Страница получателя</a>`);
   if (ops.length) {
-    lines.push("", "<b>История</b>");
     // Последние 15 операций: длинная история не влезет в сообщение.
     const shown = ops.slice(-15);
+    const history = shown.map(historyLine);
     if (ops.length > shown.length)
-      lines.push(`… ещё ${ops.length - shown.length} раньше`);
-    for (const op of shown) lines.push(historyLine(op));
+      history.unshift(`… ещё ${ops.length - shown.length} раньше`);
+    lines.push(
+      "",
+      `<blockquote expandable>📜 <b>История</b>\n${history.join("\n")}</blockquote>`,
+    );
   }
   return lines.join("\n");
 }

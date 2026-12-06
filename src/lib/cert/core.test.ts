@@ -76,20 +76,27 @@ describe("суммы и коды", () => {
 });
 
 describe("тексты на картинке", () => {
-  it("эмодзи убираются, пробелы схлопываются", () => {
-    expect(cleanText("С днём рождения! 🎉🎂  Обнимаю ❤️")).toBe(
-      "С днём рождения! Обнимаю",
+  it("эмодзи остаются целыми, пробелы и переводы строк схлопываются", () => {
+    expect(cleanText("С днём рождения! 🎉🎂  \n Обнимаю ❤️")).toBe(
+      "С днём рождения! 🎉🎂 Обнимаю ❤️",
     );
-    expect(cleanText("👍🏽")).toBe("");
+    expect(cleanText("👍🏽")).toBe("👍🏽");
+    // Склейка семьи и тег-флаг — служебные знаки внутри эмодзи не теряются
+    expect(cleanText("👨‍👩‍👧")).toBe("👨‍👩‍👧");
+    expect(cleanText("🏴󠁧󠁢󠁳󠁣󠁴󠁿")).toBe("🏴󠁧󠁢󠁳󠁣󠁴󠁿");
+    // А невидимые знаки в словах — убираем
+    expect(cleanText("сло­во​")).toBe("слово");
   });
 
-  it("пожелание — до 15 слов", () => {
+  it("пожелание — до 15 слов, эмодзи словами не считаются", () => {
     expect(checkWish("Пусть каждый день будет стильным").ok).toBe(true);
     const long = Array.from({ length: 16 }, (_, i) => `слово${i}`).join(" ");
     const res = checkWish(long);
     expect(res.ok).toBe(false);
     expect(!res.ok && res.error).toContain("16 слов");
-    expect(checkWish("🎉").ok).toBe(false);
+    const fifteen = Array.from({ length: 15 }, (_, i) => `слово${i}`).join(" ");
+    expect(checkWish(`${fifteen} ✨ 🎄`).ok).toBe(true);
+    expect(checkWish("🎉")).toEqual({ ok: true, value: "🎉" });
   });
 
   it("имя — до 40 знаков", () => {

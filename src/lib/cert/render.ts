@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import satori from "satori";
 import sharp from "sharp";
@@ -92,6 +92,84 @@ function fonts(): FontEntry[] {
 
 export function designFile(design: CertificateDesignMeta): string {
   return join(assetsDir(), "certificates", design.file);
+}
+
+// ── Эмодзи ──────────────────────────────────────────────────────────────
+
+/**
+ * Эмодзи на открытке рисуются картинками из набора Apple — как на iPhone и
+ * в Telegram. Источник — npm-пакет emoji-datasource-apple: PNG 64×64, имя
+ * файла — коды символа («2764-fe0f.png» — ❤️). На сервер файлы попадают
+ * через трассировку Next (next.config.ts) и лежат в node_modules рабочего
+ * каталога — оттуда их берут и сайт, и бот.
+ *
+ * Лицензия: в README пакета сказано, что картинки Apple не лицензированы
+ * для коммерческого использования. Чтобы перейти на набор Google
+ * (Apache 2.0): поставить emoji-datasource-google и сменить EMOJI_SET здесь
+ * и путь в next.config.ts.
+ */
+const EMOJI_SET = "apple";
+
+function emojiDir(): string {
+  return (
+    process.env.CERT_EMOJI_DIR ||
+    join(
+      process.cwd(),
+      "node_modules",
+      `emoji-datasource-${EMOJI_SET}`,
+      "img",
+      EMOJI_SET,
+      "64",
+    )
+  );
+}
+
+/** Ключ без U+FE0F: «❤» и «❤️» — один и тот же значок. */
+const emojiKey = (codes: string[]) =>
+  codes.filter((c) => c !== "fe0f").join("-");
+
+let emojiIndex: Map<string, string> | null = null;
+
+/** Путь к картинке эмодзи или null, если такой в наборе нет. */
+export function emojiFile(segment: string): string | null {
+  const dir = emojiDir();
+  if (!emojiIndex) {
+    emojiIndex = new Map();
+    try {
+      for (const name of readdirSync(dir))
+        if (name.endsWith(".png"))
+          emojiIndex.set(emojiKey(name.slice(0, -4).split("-")), name);
+    } catch {
+      // Набора нет — эмодзи просто не нарисуются, открытка всё равно выйдет.
+    }
+  }
+  const codes = Array.from(segment, (ch) =>
+    ch.codePointAt(0)!.toString(16).padStart(4, "0"),
+  );
+  const name = emojiIndex.get(emojiKey(codes));
+  return name ? join(dir, name) : null;
+}
+
+/** Прозрачный пиксель: незнакомый значок лучше пропустить, чем нарисовать квадрат. */
+const BLANK_PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+const emojiUris = new Map<string, string>();
+
+/** satori спрашивает картинку для каждого эмодзи, которого нет в шрифтах. */
+async function loadAdditionalAsset(
+  code: string,
+  segment: string,
+): Promise<string | FontEntry[]> {
+  if (code !== "emoji") return [];
+  let uri = emojiUris.get(segment);
+  if (!uri) {
+    const file = emojiFile(segment);
+    uri = file
+      ? `data:image/png;base64,${readFileSync(file).toString("base64")}`
+      : BLANK_PNG;
+    emojiUris.set(segment, uri);
+  }
+  return uri;
 }
 
 // ── Мини-JSX без React: satori принимает такие объекты как элементы ─────
@@ -366,10 +444,51 @@ export async function renderCertificate(art: CertificateArt): Promise<Buffer> {
     width: WIDTH,
     height: HEIGHT,
     fonts: fonts(),
+    loadAdditionalAsset,
   });
   return sharp(designFile(design))
     .resize(WIDTH, HEIGHT, { fit: "cover" })
     .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
+    .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
+    .toBuffer();
+}
+
+/**
+ * Поля и скругление «карточки» — по образцу владельца: открытка занимает
+ * ~81% ширины кадра, углы ~3% ширины, тень ровная со всех сторон.
+ */
+const CARD_PAD_X = 176;
+const CARD_PAD_Y = 154;
+const CARD_RADIUS = 46;
+const CARD_SHADOW_BLUR = 17;
+const CARD_SHADOW_OPACITY = 0.62;
+
+/**
+ * Открытка «карточкой» для Telegram: со скруглёнными углами и мягкой тенью
+ * на белом поле. Так её присылает бот. Файл для печати и страница
+ * сертификата остаются без полей.
+ */
+export async function renderCardPhoto(certificate: Buffer): Promise<Buffer> {
+  const width = WIDTH + 2 * CARD_PAD_X;
+  const height = HEIGHT + 2 * CARD_PAD_Y;
+  const mask = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}"><rect width="${WIDTH}" height="${HEIGHT}" rx="${CARD_RADIUS}" ry="${CARD_RADIUS}" fill="#fff"/></svg>`,
+  );
+  const card = await sharp(certificate)
+    .ensureAlpha()
+    .composite([{ input: mask, blend: "dest-in" }])
+    .png()
+    .toBuffer();
+  const shadow = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${CARD_SHADOW_BLUR}"/></filter><rect x="${CARD_PAD_X}" y="${CARD_PAD_Y}" width="${WIDTH}" height="${HEIGHT}" rx="${CARD_RADIUS}" ry="${CARD_RADIUS}" fill="#000" fill-opacity="${CARD_SHADOW_OPACITY}" filter="url(#s)"/></svg>`,
+  );
+  return sharp({
+    create: { width, height, channels: 3, background: "#ffffff" },
+  })
+    .composite([
+      { input: shadow, top: 0, left: 0 },
+      { input: card, top: CARD_PAD_Y, left: CARD_PAD_X },
+    ])
     .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
     .toBuffer();
 }

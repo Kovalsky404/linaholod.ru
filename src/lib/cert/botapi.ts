@@ -1,5 +1,5 @@
 import { botToken } from "./config";
-import { certificateImage } from "./image";
+import { certificateImage, certificatePhoto } from "./image";
 import { PACKAGE_DOC_CAPTION, PACKAGE_HINT, clientCaption } from "./messages";
 import type { Certificate } from "./store";
 
@@ -52,11 +52,12 @@ async function call(
 }
 
 export async function sendPackageFromWeb(chatId: number, cert: Certificate) {
+  const photo = await certificatePhoto(cert);
   const image = await certificateImage(cert);
   await call(
     "sendPhoto",
     { chat_id: chatId, caption: clientCaption(cert), parse_mode: "HTML" },
-    { field: "photo", data: image, name: `${cert.code}.jpg` },
+    { field: "photo", data: photo, name: `${cert.code}.jpg` },
   );
   await call(
     "sendDocument",
@@ -70,6 +71,7 @@ export async function sendPackageFromWeb(chatId: number, cert: Certificate) {
   await call("sendMessage", {
     chat_id: chatId,
     text: PACKAGE_HINT,
+    parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
         [{ text: `Карточка ${cert.code}`, callback_data: `c:${cert.id}:o` }],

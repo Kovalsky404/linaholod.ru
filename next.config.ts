@@ -14,11 +14,18 @@ const nextConfig: NextConfig = {
   // макеты и шрифты с диска. Трассировка Next сама их не найдёт (путь
   // собирается в коде), поэтому перечисляем явно — иначе в standalone
   // картинка сломается молча. deploy.sh кладёт их ещё и для бота.
+  // Эмодзи (набор Apple, см. src/lib/cert/render.ts) бот берёт отсюда же:
+  // из node_modules рабочего каталога, куда их кладёт эта трассировка.
   outputFileTracingIncludes: {
-    "/c/**": ["./src/assets/certificates/*.jpg", "./src/assets/fonts/*.woff"],
+    "/c/**": [
+      "./src/assets/certificates/*.jpg",
+      "./src/assets/fonts/*.woff",
+      "./node_modules/emoji-datasource-apple/img/apple/64/*.png",
+    ],
     "/api/cert-admin": [
       "./src/assets/certificates/*.jpg",
       "./src/assets/fonts/*.woff",
+      "./node_modules/emoji-datasource-apple/img/apple/64/*.png",
     ],
   },
   images: {

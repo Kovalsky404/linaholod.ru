@@ -174,7 +174,7 @@ describe("мастер выпуска", () => {
     expect(String(preview.payload.caption)).toContain(
       "Проверьте перед выпуском",
     );
-    expect(String(preview.payload.caption)).toContain("Кому: Для Анны");
+    expect(String(preview.payload.caption)).toContain("Кому: Для Анны 🎄");
     expect(String(preview.payload.caption)).toContain("От кого: —");
 
     // Поправить пожелание прямо из превью — и вернуться к превью
@@ -189,7 +189,7 @@ describe("мастер выпуска", () => {
     expect(cert).toMatchObject({
       design: "tree",
       nominal: 30000,
-      recipient: "Для Анны",
+      recipient: "Для Анны 🎄",
       sender: null,
       wish: "С Новым годом!",
       buyer: "Мария, +7 999 123-45-67",
@@ -197,7 +197,8 @@ describe("мастер выпуска", () => {
     });
     const photo = t.calls.filter((c) => c.method === "sendPhoto").at(-1)!;
     expect(String(photo.payload.caption)).toContain(cert!.code);
-    expect(String(photo.payload.caption)).toContain("Номинал — 30 000 ₽");
+    expect(String(photo.payload.caption)).toContain(`Номинал: <b>30 000 ₽</b>`);
+    expect(String(photo.payload.caption)).toContain("💌 <b>Для Анны 🎄</b>");
     expect(String(photo.payload.caption)).toContain(
       `https://linaholod.ru/c/${cert!.token}`,
     );

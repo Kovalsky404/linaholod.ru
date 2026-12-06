@@ -10,7 +10,7 @@ import {
   isUsable,
   type Certificate,
 } from "@/lib/cert/store";
-import { CERTIFICATE_TERMS } from "@/lib/cert/terms";
+import { RECIPIENT_TERMS } from "@/lib/cert/terms";
 import { formatRub } from "@/lib/cert/text";
 import { CTA } from "@/lib/site-config";
 
@@ -206,7 +206,7 @@ export default async function CertificatePage({ params }: Props) {
             Условия использования
           </h2>
           <ol className="mt-2">
-            {CERTIFICATE_TERMS.map((term, i) => (
+            {RECIPIENT_TERMS.map((term, i) => (
               <li
                 key={term}
                 className="border-foreground/10 flex gap-4 border-b py-4 last:border-b-0"

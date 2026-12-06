@@ -11,8 +11,18 @@ PORT=3001
 
 cd "$REPO"
 
-echo "→ git pull"
-git pull --ff-only
+# git pull обновляет и этот файл, но bash дочитывает старую копию — новые
+# шаги сработали бы только со следующего деплоя. Поэтому, если deploy.sh
+# изменился, перезапускаемся уже новой версией.
+if [ -z "${DEPLOY_PULLED:-}" ]; then
+  echo "→ git pull"
+  BEFORE="$(git rev-parse HEAD)"
+  git pull --ff-only
+  if ! git diff --quiet "$BEFORE" HEAD -- deploy/deploy.sh; then
+    echo "  deploy.sh обновился — продолжаю новой версией"
+    DEPLOY_PULLED=1 exec bash "$REPO/deploy/deploy.sh"
+  fi
+fi
 
 echo "→ npm ci"
 npm ci
