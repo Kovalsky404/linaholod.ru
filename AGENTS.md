@@ -1,7 +1,7 @@
 # Лина Холод (`linaholod.ru`) — правила проекта (Antigravity)
 
 Сайт персонального стилиста Лины Холод (`linaholod.ru` / `holodlina.ru`: главная, `/rent`, `/certificates`, Sanity Studio `/studio`) + Telegram-бот подарочных сертификатов `@linaholod_bot` (`grammy` + `satori` + SQLite).
-Живая память и статус деплоя: `C:\Users\123\.gemini\config\plugins\behruz-core\references\memory\projects\holod-lending.md` и `vps-timeweb.md`. Подробная передача контекста — [CONTEXT-HANDOVER.md](CONTEXT-HANDOVER.md), деплой — [deploy/README.md](deploy/README.md).
+Живая память и статус деплоя: `C:\Users\123\.gemini\config\plugins\behruz-core\references\memory\projects\holod-lending.md` и `vps-timeweb.md`. Процедура выкладки — [deploy/README.md](deploy/README.md). *(Старый `CONTEXT-HANDOVER.md` — исторический архив до бота и VPS, не использовать как источник правды.)*
 
 ## Стек и структура
 

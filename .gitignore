@@ -56,8 +56,9 @@ _client/data/
 /playwright-report/
 /playwright/.cache/
 
-# Личные настройки Claude Code (разрешения этой машины) — не в репозиторий
+# Личные настройки Claude Code и локальный конфиг Codex (может содержать API-ключи) — не в репозиторий
 .claude/settings.local.json
+.codex/
 
 # Сборка бота сертификатов и локальная база
 /dist-bot/
